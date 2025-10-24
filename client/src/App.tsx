@@ -9,8 +9,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import ImportJobs from "@/pages/ImportJobs";
-import GamesLibrary from "@/pages/GamesLibrary";
-import PositionSearch from "@/pages/PositionSearch";
+import Search from "@/pages/Search";
 import Statistics from "@/pages/Statistics";
 
 function Router() {
@@ -18,8 +17,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/import-jobs" component={ImportJobs} />
-      <Route path="/games" component={GamesLibrary} />
-      <Route path="/positions" component={PositionSearch} />
+      <Route path="/search" component={Search} />
       <Route path="/statistics" component={Statistics} />
       <Route component={NotFound} />
     </Switch>

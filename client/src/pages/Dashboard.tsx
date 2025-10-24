@@ -96,9 +96,9 @@ export default function Dashboard() {
           </Link>
         </Button>
         <Button variant="outline" asChild data-testid="button-browse-games">
-          <Link href="/games">
+          <Link href="/search">
             <Database className="h-4 w-4 mr-2" />
-            Browse Games
+            Search Games
           </Link>
         </Button>
       </div>

@@ -14,7 +14,6 @@ import {
 import {
   LayoutDashboard,
   Upload,
-  Database,
   Search,
   BarChart3,
   Settings,
@@ -34,13 +33,8 @@ const menuItems = [
     icon: Upload,
   },
   {
-    title: "Games Library",
-    url: "/games",
-    icon: Database,
-  },
-  {
-    title: "Position Search",
-    url: "/positions",
+    title: "Search",
+    url: "/search",
     icon: Search,
   },
   {
