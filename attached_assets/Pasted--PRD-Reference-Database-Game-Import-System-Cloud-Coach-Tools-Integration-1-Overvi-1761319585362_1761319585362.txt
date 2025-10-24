@@ -1,0 +1,229 @@
+# 🧩 PRD: Reference Database & Game Import System (Cloud + Coach Tools Integration)
+
+## 1️⃣ Overview
+
+The **Reference Database System** is a cloud-based service designed to store, normalize, and query large volumes of chess games, positions, and evaluations. It powers all analytical and educational tools within the **Coach Tools App** (e.g., PGN Merge & Truncate, Critical Moment Extractor, Opening Statistics, AutoReview Engine, etc.).
+
+It allows:
+
+* Uploading and parsing large PGN files.
+* Extracting key FENs, evaluations, and metadata.
+* Deduplicating and indexing positions for fast lookup.
+* Cloud access for both coaches and automated modules.
+
+---
+
+## 2️⃣ Objectives
+
+| Goal                  | Description                                                                    |
+| --------------------- | ------------------------------------------------------------------------------ |
+| 🎯 Centralize Data    | One unified reference DB for all chess-related data (games, positions, evals). |
+| ⚡ High-Volume Import  | Handle large PGN files (e.g., TWIC, tournaments, student uploads).             |
+| ♟ Reusable Foundation | Feed other tools: Opening Reports, Puzzle Generators, AutoReview.              |
+| 🔍 Fast Querying      | Retrieve games/positions by FEN, ECO, player, tag, or evaluation delta.        |
+| 🔁 Scalable Updates   | Continuous ingestion of new games and evaluations.                             |
+
+---
+
+## 3️⃣ Core Features
+
+### 🔹 PGN Import & Parsing
+
+* Upload PGNs via Web UI or API.
+* Stream parsing using `python-chess` or `pgn-parser`.
+* Extract metadata (headers, players, ECO, result, event).
+* Convert SAN to FEN for every move.
+* Generate **signature hashes** to prevent duplicates.
+
+### 🔹 Deduplication & Normalization
+
+* Hash logic: `Event|Site|Date|White|Black|Result|ECO|First12Plies`.
+* Near-duplicate detection (same 12 plies, diff headers).
+* Auto-clean malformed PGNs.
+
+### 🔹 Storage & Schema
+
+* PostgreSQL (Neon/Supabase) as master DB.
+* Object storage (R2/Supabase Storage) for raw PGNs.
+* JSON metadata for flexibility.
+
+### 🔹 Engine Evaluation Integration
+
+* Connects with Stockfish API / local engine farm.
+* Batch-evaluates unannotated FENs.
+* Stores `eval_cp`, `depth`, `eval_source`.
+
+### 🔹 Search & Query API
+
+* `/api/reference/search` → find games by ECO, Player, FEN.
+* `/api/reference/positions` → FEN-based queries with eval filters.
+* `/api/reference/stats` → aggregated results by opening, player, or time.
+
+### 🔹 Upload Jobs & Monitoring
+
+* Tracks all imports in `reference_upload_jobs`.
+* Shows live progress (parsed, imported, failed, deduped).
+* Logs errors and engine annotations.
+
+---
+
+## 4️⃣ Data Architecture
+
+### **Tables**
+
+| Table                   | Purpose                                        |
+| ----------------------- | ---------------------------------------------- |
+| `reference_sources`     | Track uploaded datasets and origins.           |
+| `reference_games`       | Store normalized game metadata.                |
+| `reference_positions`   | Store per-move FENs, evals, and tags.          |
+| `reference_tags`        | Semantic links between concepts and positions. |
+| `reference_upload_jobs` | Job tracker for imports and evaluations.       |
+
+### **Indices & Optimization**
+
+* `INDEX (eco, white, black)` on `reference_games`.
+* `INDEX (fen)` on `reference_positions`.
+* `pgvector` for similarity search (future phase).
+
+---
+
+## 5️⃣ System Flow
+
+### **Step 1: Upload**
+
+Coach uploads `.pgn` file → stored in bucket → job created in DB.
+
+### **Step 2: Parse & Normalize**
+
+Worker reads file → extracts headers + SAN → generates FENs → inserts into `reference_games` + `reference_positions`.
+
+### **Step 3: Deduplicate**
+
+Signature check → skip duplicate games.
+
+### **Step 4: Annotate (Optional)**
+
+Worker requests engine evaluation for unevaluated FENs → updates DB with `eval_cp`.
+
+### **Step 5: Expose via API/UI**
+
+Coach Tools App fetches via REST/GraphQL:
+
+* Reference browser by player/opening.
+* AutoReview and Puzzle modules query for examples.
+
+---
+
+## 6️⃣ API Endpoints
+
+| Method  | Route                      | Description                   |
+| ------- | -------------------------- | ----------------------------- |
+| `POST`  | `/api/reference/import`    | Upload and enqueue PGN job.   |
+| `GET`   | `/api/reference/jobs/:id`  | Job status & logs.            |
+| `GET`   | `/api/reference/games`     | Filter by ECO, player, event. |
+| `GET`   | `/api/reference/positions` | Filter by FEN, eval, tag.     |
+| `GET`   | `/api/reference/stats`     | Aggregated summaries.         |
+| `PATCH` | `/api/reference/eval`      | Update FENs with evals.       |
+
+---
+
+## 7️⃣ Import Worker Logic
+
+* Splits PGN → per-game blocks.
+* Extracts headers, moves, SAN → FEN.
+* Inserts into DB using Drizzle ORM.
+* Dedupes by signature.
+* Tracks progress in `reference_upload_jobs`.
+* On error: log + continue.
+
+---
+
+## 8️⃣ Performance Targets
+
+| Metric          | Target                              |
+| --------------- | ----------------------------------- |
+| Ingestion Speed | 100k games < 5 minutes (streamed)   |
+| Dedup Accuracy  | ≥99% exact, ≥95% near-dup detection |
+| Query Latency   | <100ms on indexed lookups           |
+| Eval Updates    | Up to 10 evals/sec per worker       |
+
+---
+
+## 9️⃣ Security & Access
+
+* Auth via Google OAuth / CircleChess Auth.
+* Row-level security by `uploaded_by`.
+* Admin can mark datasets as global.
+* Signed URLs for uploads/downloads.
+
+---
+
+## 🔟 User Roles
+
+| Role              | Access                                   |
+| ----------------- | ---------------------------------------- |
+| **Coach**         | Upload PGNs, query, annotate, search.    |
+| **Admin**         | Global datasets, background job monitor. |
+| **System Worker** | Insert/update positions, evals.          |
+
+---
+
+## 1️⃣1️⃣ UI Components
+
+| Component            | Function                          |
+| -------------------- | --------------------------------- |
+| **UploadPanel**      | Upload PGNs, view file stats.     |
+| **ImportJobCard**    | Shows job progress & logs.        |
+| **ReferenceBrowser** | Search by ECO, player, tag, FEN.  |
+| **GameDetailView**   | View full move list + eval graph. |
+| **FENInspector**     | Fetch similar positions.          |
+| **DatasetDashboard** | Manage sources and tags.          |
+
+---
+
+## 1️⃣2️⃣ Implementation Stack
+
+| Layer    | Tech                              |
+| -------- | --------------------------------- |
+| Database | **PostgreSQL (Neon / Supabase)**  |
+| ORM      | **Drizzle ORM**                   |
+| Backend  | **Node.js + Express**             |
+| Queue    | **BullMQ / n8n / Worker Threads** |
+| Frontend | **React + ShadCN + Tailwind**     |
+| Engine   | **Stockfish 16+ / Lc0**           |
+
+---
+
+## 1️⃣3️⃣ Integration Points
+
+* Feeds data to:
+
+  * **AutoReview Engine** (positions & evals)
+  * **PuzzleGenerator** (critical positions)
+  * **Opening Report Module** (ECO stats)
+  * **Study Plan Generator** (by tagged positions)
+
+---
+
+## 1️⃣4️⃣ Acceptance Criteria
+
+✅ Upload PGN → Job appears in dashboard → Progress bar updates.
+✅ After completion → Games searchable by player/ECO.
+✅ Dedup and signature generation verified.
+✅ FEN extraction matches chess.js/Stockfish validation.
+✅ API responds under 100ms for indexed queries.
+✅ Engine annotation updates `eval_cp` correctly.
+
+---
+
+## 1️⃣5️⃣ Future Enhancements
+
+* Add **Vector Search (pgvector)** for FEN similarity.
+* Add **Multi-engine support** for eval consensus.
+* Integrate **TWIC and Lichess API feeds**.
+* Enable **AI-powered tagging** (themes, motifs).
+* Add **Coach-curated reference collections**.
+
+---
+
+**Result:** A robust, scalable cloud reference database and ingestion pipeline that becomes the backbone of all chess analysis and learning features inside Coach Tools and CircleChess ecosystems.
