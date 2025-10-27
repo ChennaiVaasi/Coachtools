@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import multer from "multer";
-import { writeFile, unlink } from "fs/promises";
+import { writeFile, unlink, mkdir } from "fs/promises";
 import path from "path";
 import { insertDatabaseSchema } from "@shared/schema";
 
@@ -26,11 +26,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Database not found" });
       }
       
-      await storage.updateDatabase(req.params.id, {
+      const updatedDatabase = await storage.updateDatabase(req.params.id, {
         lastAccessed: new Date(),
       });
       
-      res.json(database);
+      res.json(updatedDatabase || database);
     } catch (error) {
       console.error("Error fetching database:", error);
       res.status(500).json({ error: "Failed to fetch database" });
@@ -44,7 +44,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const file = req.file;
-      const privateDir = process.env.PRIVATE_OBJECT_DIR || "/.private";
+      const privateDir = process.env.PRIVATE_OBJECT_DIR;
+      
+      if (!privateDir) {
+        console.error("PRIVATE_OBJECT_DIR environment variable is not set");
+        return res.status(500).json({ error: "Storage configuration error" });
+      }
+
+      await mkdir(privateDir, { recursive: true });
+
       const filename = `${Date.now()}-${file.originalname}`;
       const filePath = path.join(privateDir, filename);
 
