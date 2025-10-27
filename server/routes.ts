@@ -39,23 +39,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/databases/upload", upload.single("file"), async (req, res) => {
     try {
+      console.log("Upload request received");
+      
       if (!req.file) {
+        console.error("No file in request");
         return res.status(400).json({ error: "No file uploaded" });
       }
 
       const file = req.file;
-      const privateDir = process.env.PRIVATE_OBJECT_DIR;
+      console.log("File received:", file.originalname, file.size, "bytes");
       
-      if (!privateDir) {
-        console.error("PRIVATE_OBJECT_DIR environment variable is not set");
-        return res.status(500).json({ error: "Storage configuration error" });
-      }
-
-      await mkdir(privateDir, { recursive: true });
+      const uploadsDir = path.join(process.cwd(), "uploads");
+      
+      console.log("Creating uploads directory:", uploadsDir);
+      await mkdir(uploadsDir, { recursive: true });
 
       const filename = `${Date.now()}-${file.originalname}`;
-      const filePath = path.join(privateDir, filename);
+      const filePath = path.join(uploadsDir, filename);
 
+      console.log("Writing file to:", filePath);
       await writeFile(filePath, file.buffer);
 
       const databaseData = {
@@ -67,13 +69,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         lastAccessed: null,
       };
 
+      console.log("Creating database record:", databaseData);
       const validated = insertDatabaseSchema.parse(databaseData);
       const database = await storage.createDatabase(validated);
 
+      console.log("Database created successfully:", database.id);
       res.json(database);
     } catch (error) {
       console.error("Error uploading database:", error);
-      res.status(500).json({ error: "Failed to upload database" });
+      if (error instanceof Error) {
+        console.error("Error message:", error.message);
+        console.error("Error stack:", error.stack);
+      }
+      res.status(500).json({ error: "Failed to upload database", details: error instanceof Error ? error.message : String(error) });
     }
   });
 

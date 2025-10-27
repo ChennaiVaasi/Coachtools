@@ -1,8 +1,8 @@
-# Chess Reference Database & Game Import System
+# Chess Reference Database Management System
 
 ## Overview
 
-A cloud-based chess reference database system designed for storing, normalizing, and querying large volumes of chess games, positions, and evaluations. The application serves as a centralized data management platform for chess coaches and educational tools, enabling PGN file imports, position analysis, and game search capabilities. Built as a full-stack application with a focus on data clarity, efficient information display, and scalable game processing workflows.
+A database management system for chess PGN files. The application allows users to upload, organize, and browse multiple PGN database files in a folder-style interface. Users can upload PGN databases, view them in a grid layout similar to a file manager, access individual database details, and delete databases when needed. The system focuses on simple database organization and file management, providing a foundation for future game analysis and search capabilities.
 
 ## User Preferences
 
@@ -15,10 +15,11 @@ Preferred communication style: Simple, everyday language.
 **Framework**: React 18 with TypeScript in SPA (Single Page Application) mode
 
 **Routing**: Wouter for client-side routing with the following page structure:
-- Dashboard: Overview statistics and recent import jobs
-- Import Jobs: PGN file upload and job management
-- Search: Position and game search interface with chess board interaction
-- Statistics: Aggregate analytics and database insights
+- My Databases (Dashboard): Grid view of all uploaded PGN databases with upload functionality
+- Database Detail: View details of a specific PGN database
+- Import Jobs: PGN file upload and job management (planned)
+- Search: Position and game search interface with chess board interaction (planned)
+- Statistics: Aggregate analytics and database insights (planned)
 
 **UI Component System**: 
 - **Design System**: Shadcn/ui components based on Radix UI primitives
@@ -74,8 +75,9 @@ Preferred communication style: Simple, everyday language.
 - Connection pooling via @neondatabase/serverless
 - WebSocket-based serverless connections
 
-**Schema Design** (Initial):
+**Schema Design**:
 - Users table with UUID primary keys
+- Databases table: Stores metadata for uploaded PGN files (id, name, filename, filePath, fileSize, totalGames, uploadDate, lastAccessed)
 - Extensible design prepared for chess-specific tables (games, positions, evaluations)
 
 **Migration Strategy**:
@@ -84,9 +86,15 @@ Preferred communication style: Simple, everyday language.
 - Push-based deployment via `drizzle-kit push`
 
 **Storage Abstraction**:
-- Memory-based storage implementation (MemStorage) for development/testing
-- Interface-based design allowing database swap without code changes
-- Prepared for PostgreSQL-backed storage implementation
+- DbStorage implementation using PostgreSQL via Drizzle ORM
+- Interface-based design (IStorage) for CRUD operations
+- File uploads stored in local `uploads/` directory
+
+**API Routes**:
+- GET /api/databases - List all databases
+- GET /api/databases/:id - Get database details and update lastAccessed
+- POST /api/databases/upload - Upload PGN file (multipart/form-data)
+- DELETE /api/databases/:id - Delete database and associated file
 
 ### Authentication & Authorization
 
@@ -136,7 +144,8 @@ Preferred communication style: Simple, everyday language.
 - `@tanstack/react-query`: Server state management and caching
 
 **File Upload**:
-- `react-dropzone`: Drag-and-drop file upload interface
+- `multer`: Server-side multipart/form-data handling
+- Custom upload dialog component with file picker
 
 **Date Handling**:
 - `date-fns`: Date formatting and manipulation
