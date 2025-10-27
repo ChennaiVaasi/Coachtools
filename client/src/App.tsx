@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
+import DatabaseDetail from "@/pages/DatabaseDetail";
 import ImportJobs from "@/pages/ImportJobs";
 import Search from "@/pages/Search";
 import Statistics from "@/pages/Statistics";
@@ -16,6 +17,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
+      <Route path="/database/:id" component={DatabaseDetail} />
       <Route path="/import-jobs" component={ImportJobs} />
       <Route path="/search" component={Search} />
       <Route path="/statistics" component={Statistics} />

@@ -12,7 +12,7 @@ import {
   SidebarFooter,
 } from "@/components/ui/sidebar";
 import {
-  LayoutDashboard,
+  Database,
   Upload,
   Search,
   BarChart3,
@@ -23,9 +23,9 @@ import { Button } from "@/components/ui/button";
 
 const menuItems = [
   {
-    title: "Dashboard",
+    title: "My Databases",
     url: "/",
-    icon: LayoutDashboard,
+    icon: Database,
   },
   {
     title: "Import Jobs",
