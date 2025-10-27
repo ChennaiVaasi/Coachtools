@@ -1,107 +1,66 @@
-import StatCard from "@/components/StatCard";
-import ImportJobCard from "@/components/ImportJobCard";
-import { Database, FileText, Target, TrendingUp } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Link } from "wouter";
+import DatabaseGrid from "@/components/DatabaseGrid";
+import UploadDatabaseDialog from "@/components/UploadDatabaseDialog";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Database as DatabaseType } from "@shared/schema";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function Dashboard() {
-  const recentJobs = [
-    {
-      id: "job-1",
-      filename: "TWIC_2024_1485.pgn",
-      status: "completed" as const,
-      totalGames: 3200,
-      parsed: 3200,
-      imported: 3050,
-      duplicates: 145,
-      failed: 5,
-      timestamp: new Date(Date.now() - 3600000),
-      duration: "2m 15s",
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: databases, isLoading } = useQuery<DatabaseType[]>({
+    queryKey: ["/api/databases"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/databases/${id}`);
     },
-    {
-      id: "job-2",
-      filename: "Candidates_2024.pgn",
-      status: "processing" as const,
-      totalGames: 156,
-      parsed: 120,
-      imported: 115,
-      duplicates: 5,
-      failed: 0,
-      timestamp: new Date(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/databases"] });
+      toast({
+        title: "Success",
+        description: "Database deleted successfully",
+      });
     },
-  ];
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete database",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleDelete = (id: string) => {
+    if (confirm("Are you sure you want to delete this database?")) {
+      deleteMutation.mutate(id);
+    }
+  };
 
   return (
     <div className="space-y-8" data-testid="page-dashboard">
-      <div>
-        <h1 className="text-3xl font-semibold mb-2">Dashboard</h1>
-        <p className="text-muted-foreground">
-          Overview of your chess reference database
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
-          title="Total Games"
-          value={1245830}
-          description="from all sources"
-          icon={Database}
-          trend={{ value: 12.5, isPositive: true }}
-        />
-        <StatCard
-          title="Recent Imports"
-          value={45}
-          description="in last 30 days"
-          icon={FileText}
-        />
-        <StatCard
-          title="Positions Indexed"
-          value={25643200}
-          description="unique positions"
-          icon={Target}
-          trend={{ value: 8.2, isPositive: true }}
-        />
-        <StatCard
-          title="Eval Coverage"
-          value="87%"
-          description="positions analyzed"
-          icon={TrendingUp}
-          trend={{ value: 3.1, isPositive: true }}
-        />
-      </div>
-
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold">Recent Import Jobs</h2>
-        <Button asChild data-testid="button-view-all-jobs">
-          <Link href="/import-jobs">View All Jobs</Link>
-        </Button>
+        <div>
+          <h1 className="text-3xl font-semibold mb-2">My Databases</h1>
+          <p className="text-muted-foreground">
+            Manage and browse your PGN database collection
+          </p>
+        </div>
+        <UploadDatabaseDialog />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {recentJobs.map((job) => (
-          <ImportJobCard
-            key={job.id}
-            job={job}
-            onViewDetails={(id) => console.log("View details:", id)}
-            onRetry={(id) => console.log("Retry job:", id)}
-          />
-        ))}
-      </div>
-
-      <div className="flex gap-4">
-        <Button asChild data-testid="button-import-new">
-          <Link href="/import-jobs">
-            <FileText className="h-4 w-4 mr-2" />
-            Import New PGN
-          </Link>
-        </Button>
-        <Button variant="outline" asChild data-testid="button-browse-games">
-          <Link href="/search">
-            <Database className="h-4 w-4 mr-2" />
-            Search Games
-          </Link>
-        </Button>
-      </div>
+      {isLoading ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          {[...Array(5)].map((_, i) => (
+            <Skeleton key={i} className="h-40 rounded-md" />
+          ))}
+        </div>
+      ) : (
+        <DatabaseGrid databases={databases || []} onDelete={handleDelete} />
+      )}
     </div>
   );
 }
